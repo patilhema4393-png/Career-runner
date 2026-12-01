@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Career Runner - LinkedIn Mini Game</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            background-color: #f3f2ef;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 15px;
+        }
+        .header h1 {
+            color: #0a66c2;
+            margin: 0;
+            font-size: 28px;
+        }
+        .header p {
+            color: #666;
+            margin: 5px 0 0;
+            font-size: 14px;
+        }
+        canvas {
+            background-color: #ffffff;
+            border: 2px solid #0a66c2;
+            border-radius: 12px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+        }
+        .controls {
+            margin-top: 12px;
+            color: #444;
+            font-size: 14px;
+            font-weight: 500;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>🚀 Career Runner</h1>
+        <p>Jump over Bugs & Deadlines to level up!</p>
+    </div>
+
+    <canvas id="gameCanvas" width="750" height="280"></canvas>
+
+    <div class="controls">
+        Press <b>SPACE</b> or <b>UP ARROW</b> (or Click) to Jump | Press <b>R</b> to Restart
+    </div>
+
+    <script>
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+
+        let score = 0;
+        let highScore = 0;
+        let gameSpeed = 5;
+        let isGameOver = false;
+        let frame = 0;
+
+        // Player
+        const player = {
+            x: 60,
+            y: 200,
+            width: 36,
+            height: 36,
+            dy: 0,
+            jumpForce: 12,
+            gravity: 0.6,
+            grounded: true,
+            draw() {
+                ctx.fillStyle = "#0a66c2";
+                ctx.beginPath();
+                ctx.roundRect(this.x, this.y, this.width, this.height, 8);
+                ctx.fill();
+                // Eyes
+                ctx.fillStyle = "#fff";
+                ctx.fillRect(this.x + 22, this.y + 8, 6, 6);
+            },
+            update() {
+                if (!this.grounded) {
+                    this.dy += this.gravity;
+                    this.y += this.dy;
+                }
+                if (this.y + this.height >= 240) {
+                    this.y = 240 - this.height;
+                    this.dy = 0;
+                    this.grounded = true;
+                }
+                this.draw();
+            },
+            jump() {
+                if (this.grounded) {
+                    this.dy = -this.jumpForce;
+                    this.grounded = false;
+                }
+            }
+        };
+
+        // Obstacles
+        let obstacles = [];
+        const obstacleTypes = [
+            { label: "BUG", color: "#d93025", width: 32, height: 35 },
+            { label: "DEADLINE", color: "#e37400", width: 55, height: 30 },
+            { label: "ERROR", color: "#c5221f", width: 42, height: 42 }
+        ];
+
+        function spawnObstacle() {
+            const type = obstacleTypes[Math.floor(Math.random() * obstacleTypes.length)];
+            obstacles.push({
+                x: canvas.width,
+                y: 240 - type.height,
+                width: type.width,
+                height: type.height,
+                color: type.color,
+                label: type.label
+            });
+        }
+
+        function resetGame() {
+            score = 0;
+            gameSpeed = 5;
+            obstacles = [];
+            isGameOver = false;
+            frame = 0;
+            animate();
+        }
+
+        function animate() {
+            if (isGameOver) return;
+            requestAnimationFrame(animate);
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Ground line
+            ctx.strokeStyle = "#cccccc";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(0, 240);
+            ctx.lineTo(canvas.width, 240);
+            ctx.stroke();
+
+            // Player
+            player.update();
+
+            // Spawn Obstacles
+            frame++;
+            if (frame % 95 === 0) {
+                spawnObstacle();
+            }
+
+            // Update Obstacles
+            for (let i = obstacles.length - 1; i >= 0; i--) {
+                let obs = obstacles[i];
+                obs.x -= gameSpeed;
+
+                // Draw Obstacle
+                ctx.fillStyle = obs.color;
+                ctx.beginPath();
+                ctx.roundRect(obs.x, obs.y, obs.width, obs.height, 5);
+                ctx.fill();
+
+                ctx.fillStyle = "#fff";
+                ctx.font = "bold 9px sans-serif";
+                ctx.textAlign = "center";
+                ctx.fillText(obs.label, obs.x + obs.width / 2, obs.y + obs.height / 2 + 3);
+
+                // Collision Detection
+                if (
+                    player.x < obs.x + obs.width &&
+                    player.x + player.width > obs.x &&
+                    player.y < obs.y + obs.height &&
+                    player.y + player.height > obs.y
+                ) {
+                    isGameOver = true;
+                    if (score > highScore) highScore = score;
+                    drawGameOver();
+                }
+
+                // Remove off-screen & Add Score
+                if (obs.x + obs.width < 0) {
+                    obstacles.splice(i, 1);
+                    score += 10;
+                    if (score % 50 === 0) gameSpeed += 0.4;
+                }
+            }
+
+            // Scoreboard
+            ctx.fillStyle = "#333";
+            ctx.font = "bold 16px sans-serif";
+            ctx.textAlign = "right";
+            ctx.fillText(`Score: ${score}  |  Best: ${highScore}`, canvas.width - 20, 30);
+        }
+
+        function drawGameOver() {
+            ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.fillStyle = "#0a66c2";
+            ctx.font = "bold 28px sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillText("Game Over!", canvas.width / 2, 115);
+
+            ctx.fillStyle = "#333";
+            ctx.font = "16px sans-serif";
+            ctx.fillText(`Final Score: ${score}  |  Press 'R' or Click to Play Again`, canvas.width / 2, 150);
+        }
+
+        // Controls
+        window.addEventListener("keydown", (e) => {
+            if (e.code === "Space" || e.code === "ArrowUp") {
+                if (isGameOver) resetGame();
+                else player.jump();
+            }
+            if (e.code === "KeyR" && isGameOver) {
+                resetGame();
+            }
+        });
+
+        canvas.addEventListener("click", () => {
+            if (isGameOver) resetGame();
+            else player.jump();
+        });
+
+        animate();
+    </script>
+</body>
+</html>
